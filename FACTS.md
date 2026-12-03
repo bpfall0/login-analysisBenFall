@@ -71,7 +71,7 @@ Every username in the log ranked by the percentage of its attempts that failed. 
 - Fewest attempts by any ranked username: 279 (so no rate is based on a tiny sample)
 - Usernames not on the employee roster: 1
 
-**Top 20:**
+**Top 15:**
 
 | Rank | UserName | Employee | On roster | Attempts | Failed | Failure rate |
 |---:|---|---|---|---:|---:|---:|
@@ -90,13 +90,8 @@ Every username in the log ranked by the percentage of its attempts that failed. 
 | 13 | ZGirodias96 | Zollie Girodias | Yes | 2,090 | 816 | 39.04% |
 | 14 | LMaylor89 | Lyndell Maylor | Yes | 1,356 | 510 | 37.61% |
 | 15 | MForrestor62 | Marcello Forrestor | Yes | 1,161 | 427 | 36.78% |
-| 16 | SBrimming90 | Silvester Brimming | Yes | 2,212 | 801 | 36.21% |
-| 17 | PMungin17 | Park Mungin | Yes | 1,202 | 435 | 36.19% |
-| 18 | CLarderot58 | Carmela Larderot | Yes | 1,401 | 501 | 35.76% |
-| 19 | PExcell8 | Pepe Excell | Yes | 1,350 | 478 | 35.41% |
-| 20 | SRatray39 | Sergeant Ratray | Yes | 1,701 | 602 | 35.39% |
 
-![Top 20 usernames by login failure rate](chart_failure_rate_top_usernames.png)
+![Top 15 usernames by login failure rate](chart_failure_rate_top_usernames.png)
 
 ### Detail on the 5 highest failure rates
 

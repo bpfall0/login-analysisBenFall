@@ -217,7 +217,7 @@ def employee_login_totals(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
 # --------------------------------------------------------------------------
 
 def failure_rate_ranking(logins: pd.DataFrame, employees: pd.DataFrame,
-                         top_n: int = 20) -> str:
+                         top_n: int = 15) -> str:
     """Rank every username in the log by % of its attempts that failed.
 
     Uses every username that appears in the log -- including ones NOT on the

@@ -61,3 +61,39 @@ Restricted to usernames on the employee roster only: **19.68** (1,290,903 attemp
 - Employees with no login attempts at all: 1,003
 - Employees with zero successful logins: 1,003
 - Successful + failed logins across all employees: 1,035,745 + 255,158 = 1,290,903
+
+## Failure rate by username
+
+Every username in the log ranked by the percentage of its attempts that failed. Full ranking (472 usernames): `username_failure_rates.csv`.
+
+- Overall failure rate: 19.85%
+- Median username failure rate: 18.69% (range 5.28% – 100.00%)
+- Fewest attempts by any ranked username: 279 (so no rate is based on a tiny sample)
+- Usernames not on the employee roster: 1
+
+**Top 20:**
+
+| Rank | UserName | Employee | On roster | Attempts | Failed | Failure rate |
+|---:|---|---|---|---:|---:|---:|
+| 1 | Admin | — | **No** | 1,277 | 1,277 | 100.00% |
+| 2 | EJeanneau51 | Evyn Jeanneau | Yes | 10,526 | 8,630 | 81.99% |
+| 3 | ABragger43 | Adele Bragger | Yes | 2,504 | 1,429 | 57.07% |
+| 4 | LEvennett22 | Leyla Evennett | Yes | 1,473 | 786 | 53.36% |
+| 5 | MVedeniktov67 | Margery Vedeniktov | Yes | 2,569 | 1,218 | 47.41% |
+| 6 | GDunstone64 | Galvin Dunstone | Yes | 2,580 | 1,215 | 47.09% |
+| 7 | MCowdray63 | Moses Cowdray | Yes | 1,239 | 570 | 46.00% |
+| 8 | EMaclaine19 | Ebba Maclaine | Yes | 2,235 | 1,008 | 45.10% |
+| 9 | SSpeariett40 | Stafford Speariett | Yes | 1,320 | 580 | 43.94% |
+| 10 | EDoveston85 | Emelina Doveston | Yes | 4,220 | 1,748 | 41.42% |
+| 11 | JGuerra86 | Jarrod Guerra | Yes | 2,266 | 928 | 40.95% |
+| 12 | WDeller12 | Westbrooke Deller | Yes | 1,643 | 654 | 39.81% |
+| 13 | ZGirodias96 | Zollie Girodias | Yes | 2,090 | 816 | 39.04% |
+| 14 | LMaylor89 | Lyndell Maylor | Yes | 1,356 | 510 | 37.61% |
+| 15 | MForrestor62 | Marcello Forrestor | Yes | 1,161 | 427 | 36.78% |
+| 16 | SBrimming90 | Silvester Brimming | Yes | 2,212 | 801 | 36.21% |
+| 17 | PMungin17 | Park Mungin | Yes | 1,202 | 435 | 36.19% |
+| 18 | CLarderot58 | Carmela Larderot | Yes | 1,401 | 501 | 35.76% |
+| 19 | PExcell8 | Pepe Excell | Yes | 1,350 | 478 | 35.41% |
+| 20 | SRatray39 | Sergeant Ratray | Yes | 1,701 | 602 | 35.39% |
+
+![Top 20 usernames by login failure rate](chart_failure_rate_top_usernames.png)

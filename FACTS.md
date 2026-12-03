@@ -51,3 +51,13 @@ In `employee_data`, a null `EndDate` means the person is still employed; a null 
 (1,292,180 attempts ÷ 65,795 user-days with at least one attempt. Only days on which a user actually attempted a login count toward that user's denominator. 0 attempts with a null UserName or Date excluded.)
 
 Restricted to usernames on the employee roster only: **19.68** (1,290,903 attempts ÷ 65,604 active user-days).
+
+## Employee login totals
+
+`employee_logins.csv` — every employee on the roster joined to the login log, with total successful and failed logins (0 if none), sorted by SuccessfulLogins descending.
+
+**Row count:** 1,474 (one per employee; roster has 1,474 employees)
+
+- Employees with no login attempts at all: 1,003
+- Employees with zero successful logins: 1,003
+- Successful + failed logins across all employees: 1,035,745 + 255,158 = 1,290,903

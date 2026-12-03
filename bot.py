@@ -20,6 +20,7 @@ DATA_DIR = ROOT / "data"
 LOGIN_LOG = DATA_DIR / "login_log.csv.gz"
 EMPLOYEES = DATA_DIR / "employee_data.csv"
 FACTS = ROOT / "FACTS.md"
+EMPLOYEE_LOGINS = ROOT / "employee_logins.csv"
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday"]
@@ -161,6 +162,55 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
 
 
 # --------------------------------------------------------------------------
+# Employee login totals (employee_data LEFT JOIN login_log)
+# --------------------------------------------------------------------------
+
+def employee_login_totals(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
+    """Per-employee successful/failed login counts -> employee_logins.csv.
+
+    Starts from the employee roster (left join), so every employee appears
+    even with no log rows. Here 0 is a real count -- "we looked and found no
+    logins" -- not a missing value. Log usernames not on the roster are
+    excluded, since this list is per employee.
+    """
+    counts = (logins.groupby(["UserName", "LoginSuccess"]).size()
+              .unstack(fill_value=0)
+              .reindex(columns=["Success", "Failure"], fill_value=0)
+              .rename(columns={"Success": "SuccessfulLogins",
+                               "Failure": "FailedLogins"}))
+    out = employees[["UserName", "FirstName", "LastName"]].merge(
+        counts, how="left", left_on="UserName", right_index=True)
+    out["EmployeeName"] = out["FirstName"] + " " + out["LastName"]
+    for col in ("SuccessfulLogins", "FailedLogins"):
+        out[col] = out[col].fillna(0).astype(int)
+    out = (out[["UserName", "EmployeeName", "SuccessfulLogins", "FailedLogins"]]
+           .sort_values(["SuccessfulLogins", "UserName"], ascending=[False, True],
+                        kind="mergesort"))
+    out.to_csv(EMPLOYEE_LOGINS, index=False)
+
+    no_logins = int(((out["SuccessfulLogins"] == 0) & (out["FailedLogins"] == 0)).sum())
+    no_success = int((out["SuccessfulLogins"] == 0).sum())
+    lines = [
+        "## Employee login totals",
+        "",
+        f"`{EMPLOYEE_LOGINS.name}` — every employee on the roster joined to the "
+        "login log, with total successful and failed logins (0 if none), sorted "
+        "by SuccessfulLogins descending.",
+        "",
+        f"**Row count:** {len(out):,} (one per employee; roster has "
+        f"{len(employees):,} employees)",
+        "",
+        f"- Employees with no login attempts at all: {no_logins:,}",
+        f"- Employees with zero successful logins: {no_success:,}",
+        f"- Successful + failed logins across all employees: "
+        f"{out['SuccessfulLogins'].sum():,} + {out['FailedLogins'].sum():,} = "
+        f"{out['SuccessfulLogins'].sum() + out['FailedLogins'].sum():,}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
 
@@ -176,6 +226,7 @@ def main() -> None:
         "",
         data_quality(logins, employees),
         part2_basic_facts(logins),
+        employee_login_totals(logins, employees),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")
     print(f"Wrote {FACTS}")

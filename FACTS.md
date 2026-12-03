@@ -97,3 +97,13 @@ Every username in the log ranked by the percentage of its attempts that failed. 
 | 20 | SRatray39 | Sergeant Ratray | Yes | 1,701 | 602 | 35.39% |
 
 ![Top 20 usernames by login failure rate](chart_failure_rate_top_usernames.png)
+
+### Detail on the 5 highest failure rates
+
+| UserName | Active days | First – last date | Distinct IPs | Top countries (attempts) | Busiest day (attempts, failed) | Failure rate excl. busiest day |
+|---|---:|---|---:|---|---|---:|
+| Admin | 191 | 2022-05-01 – 2022-11-30 | 330 | China (220), Canada (168), Germany (159) | 2022-05-17 (15, 15; 08:49:44–17:56:39; China, Australia) | 100.00% |
+| EJeanneau51 | 116 | 2022-05-01 – 2022-10-17 | 117 | North Korea (8,444), United States (2,082) | 2022-07-04 (8,445, 8,444; 04:11:00–08:24:40; North Korea, United States) | 8.94% |
+| ABragger43 | 149 | 2022-05-02 – 2022-11-30 | 17 | United States (2,504) | 2022-06-02 (27, 19; 07:08:38–12:34:57; United States) | 56.92% |
+| LEvennett22 | 140 | 2022-05-03 – 2022-11-30 | 17 | United States (1,473) | 2022-06-10 (20, 11; 13:50:55–20:29:14; United States) | 53.34% |
+| MVedeniktov67 | 141 | 2022-05-02 – 2022-11-30 | 17 | United States (2,569) | 2022-10-31 (47, 27; 07:04:37–23:50:53; United States) | 47.22% |

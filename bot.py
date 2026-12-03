@@ -290,7 +290,39 @@ def failure_rate_ranking(logins: pd.DataFrame, employees: pd.DataFrame,
                      f"{'Yes' if r.OnEmployeeRoster else '**No**'} | "
                      f"{r.TotalAttempts:,} | {r.FailedLogins:,} | {r.FailureRatePct:.2f}% |")
     lines += ["", f"![Top {top_n} usernames by login failure rate]({chart_name})", ""]
+    lines += failure_rate_details(known, df.head(5)["UserName"])
     return "\n".join(lines)
+
+
+def failure_rate_details(known: pd.DataFrame, usernames) -> list:
+    """Profile the top-ranked usernames: when, from where, and how concentrated."""
+    lines = [
+        "### Detail on the 5 highest failure rates",
+        "",
+        "| UserName | Active days | First – last date | Distinct IPs | Top countries "
+        "(attempts) | Busiest day (attempts, failed) | Failure rate excl. busiest day |",
+        "|---|---:|---|---:|---|---|---:|",
+    ]
+    for u in usernames:
+        a = known[known["UserName"] == u]
+        fail = a["LoginSuccess"].eq("Failure")
+        per_day = a.groupby("Date").size()
+        busiest = per_day.idxmax()
+        on_busiest = a["Date"].eq(busiest)
+        rest = a[~on_busiest]
+        rest_rate = (f"{rest['LoginSuccess'].eq('Failure').mean() * 100:.2f}%"
+                     if len(rest) else "n/a (single day)")
+        countries = ", ".join(f"{c} ({n:,})" for c, n in
+                              a["Country"].value_counts().head(3).items())
+        b = a[on_busiest]
+        lines.append(
+            f"| {u} | {per_day.size:,} | {a['Date'].min():%Y-%m-%d} – "
+            f"{a['Date'].max():%Y-%m-%d} | {a['IPAddress'].nunique():,} | {countries} | "
+            f"{busiest:%Y-%m-%d} ({per_day.max():,}, {int(fail[on_busiest].sum()):,}; "
+            f"{b['LoginTime'].min()}–{b['LoginTime'].max()}; "
+            f"{', '.join(b['Country'].value_counts().index[:2])}) | {rest_rate} |")
+    lines.append("")
+    return lines
 
 
 # --------------------------------------------------------------------------

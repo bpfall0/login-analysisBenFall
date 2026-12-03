@@ -29,19 +29,46 @@ DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
 # Data loading
 # --------------------------------------------------------------------------
 
+# Only a truly empty cell counts as missing (null). We turn off pandas' default
+# list of "NA" strings so a real value such as the text "NA" or "null" is never
+# silently converted. Missing values stay null (NaN/NaT) -- never zero -- and
+# are reported, not guessed.
+NA_SETTINGS = dict(keep_default_na=False, na_values=[""])
+
+
 def load_logins() -> pd.DataFrame:
     """Load the (gzip-compressed) login log and parse the date column."""
-    df = pd.read_csv(LOGIN_LOG, compression="gzip")
-    df["Date"] = pd.to_datetime(df["Date"], format="%Y-%m-%d")
+    df = pd.read_csv(LOGIN_LOG, compression="gzip", dtype=str, **NA_SETTINGS)
+    for col in df.columns:
+        df[col] = df[col].str.strip()
+    df["LogEntry"] = pd.to_numeric(df["LogEntry"], errors="coerce").astype("Int64")
+    df["Date"] = pd.to_datetime(df["Date"], format="%Y-%m-%d", errors="coerce")
     return df
 
 
 def load_employees() -> pd.DataFrame:
     """Load the employee roster (dates are M/D/YYYY; blank EndDate = still employed)."""
-    df = pd.read_csv(EMPLOYEES)
-    df["StartDate"] = pd.to_datetime(df["StartDate"], format="%m/%d/%Y")
-    df["EndDate"] = pd.to_datetime(df["EndDate"], format="%m/%d/%Y")
+    df = pd.read_csv(EMPLOYEES, dtype=str, **NA_SETTINGS)
+    for col in df.columns:
+        df[col] = df[col].str.strip()
+    # Blank dates stay NaT (unknown), never 0 or 1970-01-01. A blank EndDate
+    # means "still employed"; a blank StartDate means "hire date unknown".
+    df["StartDate"] = pd.to_datetime(df["StartDate"], format="%m/%d/%Y", errors="coerce")
+    df["EndDate"] = pd.to_datetime(df["EndDate"], format="%m/%d/%Y", errors="coerce")
     return df
+
+
+def data_quality(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
+    """Report null (missing) values instead of letting them be treated as zero."""
+    lines = ["## Data quality — null values", "",
+             "Null means *missing/unknown*, not zero. Counts of empty cells per column:",
+             "", "| File | Column | Null cells |", "|---|---|---:|"]
+    for name, df in (("login_log", logins), ("employee_data", employees)):
+        for col, n in df.isna().sum().items():
+            lines.append(f"| {name} | {col} | {n:,} |")
+    lines += ["", "In `employee_data`, a null `EndDate` means the person is still "
+              "employed; a null `StartDate` means the hire date is unknown.", ""]
+    return "\n".join(lines)
 
 
 # --------------------------------------------------------------------------
@@ -54,12 +81,18 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
     total = len(logins)
 
     # b. Percentage of all logins that failed
-    failures = (logins["LoginSuccess"] == "Failure").sum()
-    fail_pct = round(failures / total * 100, 2)
+    #    Null/unknown outcomes are neither success nor failure, so they are
+    #    left out of the denominator rather than counted as "not failed".
+    outcome = logins["LoginSuccess"]
+    known = outcome.isin(["Success", "Failure"])
+    unknown_outcome = int((~known).sum())
+    failures = int((outcome == "Failure").sum())
+    fail_pct = round(failures / known.sum() * 100, 2)
 
     # c. Login attempts by day of week (+ chart)
+    null_dates = int(logins["Date"].isna().sum())
     by_dow = (logins["Date"].dt.day_name()
-              .value_counts()
+              .value_counts()  # null dates have no weekday and are excluded
               .reindex(DAY_ORDER, fill_value=0))
     chart_name = "chart_logins_by_day_of_week.png"
     fig, ax = plt.subplots(figsize=(8, 4.5))
@@ -78,7 +111,11 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
     # d. Average attempts per employee per day they were actually active.
     #    An "active day" is a (UserName, Date) pair with at least one attempt,
     #    so days a user never tried to log in are excluded from the denominator.
-    per_user_day = logins.groupby(["UserName", "Date"]).size()
+    #    Rows with a null UserName or Date can't be assigned to a user-day; they
+    #    are dropped here (and counted) rather than lumped into a fake group.
+    usable = logins.dropna(subset=["UserName", "Date"])
+    dropped_d = len(logins) - len(usable)
+    per_user_day = usable.groupby(["UserName", "Date"]).size()
     avg_per_active_day = round(per_user_day.mean(), 2)
     # Same figure restricted to usernames on the employee roster, for reference
     # (the log also contains a few usernames that are not employees).
@@ -92,9 +129,12 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
         "",
         f"**a. Total login attempts:** {total:,}",
         "",
-        f"**b. Failed logins:** {failures:,} of {total:,} = **{fail_pct:.2f}%**",
+        f"**b. Failed logins:** {failures:,} of {int(known.sum()):,} attempts with a "
+        f"known outcome = **{fail_pct:.2f}%** "
+        f"({unknown_outcome:,} attempts with a null/unrecognized outcome excluded)",
         "",
-        "**c. Login attempts by day of week:**",
+        "**c. Login attempts by day of week:** "
+        f"({null_dates:,} attempts with a null/invalid date excluded)",
         "",
         "| Day | Attempts | Share |",
         "|---|---:|---:|",
@@ -108,9 +148,10 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
         "**d. Average login attempts per employee per active day:** "
         f"**{avg_per_active_day:.2f}**",
         "",
-        f"(Total attempts {total:,} ÷ {len(per_user_day):,} user-days with at "
+        f"({per_user_day.sum():,} attempts ÷ {len(per_user_day):,} user-days with at "
         "least one attempt. Only days on which a user actually attempted a "
-        "login count toward that user's denominator.)",
+        "login count toward that user's denominator. "
+        f"{dropped_d:,} attempts with a null UserName or Date excluded.)",
         "",
         f"Restricted to usernames on the employee roster only: **{avg_emp_only:.2f}** "
         f"({emp_user_day.sum():,} attempts ÷ {len(emp_user_day):,} active user-days).",
@@ -125,6 +166,7 @@ def part2_basic_facts(logins: pd.DataFrame) -> str:
 
 def main() -> None:
     logins = load_logins()
+    employees = load_employees()
 
     sections = [
         "# FACTS",
@@ -132,6 +174,7 @@ def main() -> None:
         "_Generated automatically by `bot.py`. Do not edit by hand — "
         "re-run `python bot.py` to regenerate._",
         "",
+        data_quality(logins, employees),
         part2_basic_facts(logins),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")

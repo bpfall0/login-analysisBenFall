@@ -22,6 +22,7 @@ EMPLOYEES = DATA_DIR / "employee_data.csv"
 FACTS = ROOT / "FACTS.md"
 EMPLOYEE_LOGINS = ROOT / "employee_logins.csv"
 FAILURE_RATES = ROOT / "username_failure_rates.csv"
+NON_EMPLOYEE_LOGINS = ROOT / "non_employee_logins.csv"
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday"]
@@ -326,6 +327,90 @@ def failure_rate_details(known: pd.DataFrame, usernames) -> list:
 
 
 # --------------------------------------------------------------------------
+# Non-employee logins (usernames in the log that are not on the roster)
+# --------------------------------------------------------------------------
+
+def non_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
+    """Profile every login attempt by a username not on the employee roster.
+
+    Writes the matching raw rows to non_employee_logins.csv.
+    """
+    roster = set(employees["UserName"])
+    roster_lower = {u.lower() for u in roster}
+    ne = logins[~logins["UserName"].isin(roster)].copy()
+    ne.to_csv(NON_EMPLOYEE_LOGINS, index=False)
+    lines = ["## Non-employee logins", ""]
+    if ne.empty:
+        return "\n".join(lines + ["No attempts by usernames outside the roster.", ""])
+
+    total = len(ne)
+    succ = int(ne["LoginSuccess"].eq("Success").sum())
+    fail = int(ne["LoginSuccess"].eq("Failure").sum())
+    per_day = ne.groupby("Date").size()
+    hours = ne["LoginTime"].str[:2].astype(int)
+    emp_ips = set(logins.loc[logins["UserName"].isin(roster), "IPAddress"])
+    shared_ip_rows = int(ne["IPAddress"].isin(emp_ips).sum())
+
+    lines += [
+        "Attempts by usernames that do **not** appear in `employee_data.csv`. "
+        f"Raw rows: `{NON_EMPLOYEE_LOGINS.name}`.",
+        "",
+        f"- **Attempts:** {total:,} ({total / len(logins) * 100:.2f}% of all attempts)",
+        f"- **Successful:** {succ:,} · **Failed:** {fail:,} "
+        f"({fail / total * 100:.2f}% failure rate)",
+        f"- **Distinct non-employee usernames:** {ne['UserName'].nunique():,}",
+        f"- **Active days:** {per_day.size:,} "
+        f"({ne['Date'].min():%Y-%m-%d} – {ne['Date'].max():%Y-%m-%d}); "
+        f"attempts per active day: median {per_day.median():.0f}, max {per_day.max():,}",
+        f"- **Distinct IP addresses:** {ne['IPAddress'].nunique():,}; most-used IP "
+        f"appears {ne['IPAddress'].value_counts().iloc[0]:,} times",
+        f"- **Attempts from an IP also used by an employee:** {shared_ip_rows:,}",
+        f"- **Countries:** {ne['Country'].nunique():,}; attempts from the United States: "
+        f"{int(ne['Country'].eq('United States').sum()):,}",
+        f"- **Time of day:** {hours.min():02d}:00–{hours.max():02d}:59, "
+        f"median hour {hours.median():02.0f}:00; "
+        f"{int(hours.between(8, 17).sum()) / total * 100:.1f}% between 08:00 and 17:59",
+        "",
+        "**By username:**",
+        "",
+        "| UserName | Attempts | Successful | Failed | Case-insensitive match on roster? |",
+        "|---|---:|---:|---:|---|",
+    ]
+    for u, a in ne.groupby("UserName"):
+        lines.append(f"| {u} | {len(a):,} | {int(a['LoginSuccess'].eq('Success').sum()):,} | "
+                     f"{int(a['LoginSuccess'].eq('Failure').sum()):,} | "
+                     f"{'Yes' if u.lower() in roster_lower else 'No'} |")
+
+    by_country = ne["Country"].value_counts()
+    lines += ["", "**Top 10 countries:**", "", "| Country | Attempts | Share |",
+              "|---|---:|---:|"]
+    for c, n in by_country.head(10).items():
+        lines.append(f"| {c} | {n:,} | {n / total * 100:.2f}% |")
+
+    by_month = ne.groupby(ne["Date"].dt.to_period("M")).size()
+    by_dow = ne["Date"].dt.day_name().value_counts().reindex(DAY_ORDER, fill_value=0)
+    lines += ["", "**By month:**", "", "| Month | Attempts |", "|---|---:|"]
+    lines += [f"| {m} | {n:,} |" for m, n in by_month.items()]
+    lines += ["", "**By day of week:**", "", "| Day | Attempts | Share |", "|---|---:|---:|"]
+    lines += [f"| {d} | {n:,} | {n / total * 100:.2f}% |" for d, n in by_dow.items()]
+
+    chart_name = "chart_non_employee_by_country.png"
+    top = by_country.head(15).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+    bars = ax.barh(top.index, top.values, color="#c0392b")
+    ax.bar_label(bars, labels=[f"{v:,}" for v in top.values], padding=3, fontsize=8)
+    ax.set_xlabel("Login attempts")
+    ax.set_title(f"Non-employee login attempts by country (top 15 of "
+                 f"{by_country.size})")
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(ROOT / chart_name, dpi=120)
+    plt.close(fig)
+    lines += ["", f"![Non-employee login attempts by country]({chart_name})", ""]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
 
@@ -343,6 +428,7 @@ def main() -> None:
         part2_basic_facts(logins),
         employee_login_totals(logins, employees),
         failure_rate_ranking(logins, employees),
+        non_employee_logins(logins, employees),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")
     print(f"Wrote {FACTS}")

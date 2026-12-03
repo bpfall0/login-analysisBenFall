@@ -107,3 +107,63 @@ Every username in the log ranked by the percentage of its attempts that failed. 
 | ABragger43 | 149 | 2022-05-02 – 2022-11-30 | 17 | United States (2,504) | 2022-06-02 (27, 19; 07:08:38–12:34:57; United States) | 56.92% |
 | LEvennett22 | 140 | 2022-05-03 – 2022-11-30 | 17 | United States (1,473) | 2022-06-10 (20, 11; 13:50:55–20:29:14; United States) | 53.34% |
 | MVedeniktov67 | 141 | 2022-05-02 – 2022-11-30 | 17 | United States (2,569) | 2022-10-31 (47, 27; 07:04:37–23:50:53; United States) | 47.22% |
+
+## Non-employee logins
+
+Attempts by usernames that do **not** appear in `employee_data.csv`. Raw rows: `non_employee_logins.csv`.
+
+- **Attempts:** 1,277 (0.10% of all attempts)
+- **Successful:** 0 · **Failed:** 1,277 (100.00% failure rate)
+- **Distinct non-employee usernames:** 1
+- **Active days:** 191 (2022-05-01 – 2022-11-30); attempts per active day: median 7, max 15
+- **Distinct IP addresses:** 330; most-used IP appears 11 times
+- **Attempts from an IP also used by an employee:** 0
+- **Countries:** 42; attempts from the United States: 0
+- **Time of day:** 05:00–23:59, median hour 12:00; 85.4% between 08:00 and 17:59
+
+**By username:**
+
+| UserName | Attempts | Successful | Failed | Case-insensitive match on roster? |
+|---|---:|---:|---:|---|
+| Admin | 1,277 | 0 | 1,277 | No |
+
+**Top 10 countries:**
+
+| Country | Attempts | Share |
+|---|---:|---:|
+| China | 220 | 17.23% |
+| Canada | 168 | 13.16% |
+| Germany | 159 | 12.45% |
+| United Kingdom | 96 | 7.52% |
+| Taiwan | 63 | 4.93% |
+| Australia | 56 | 4.39% |
+| Hong Kong S.A.R. | 55 | 4.31% |
+| South Korea | 51 | 3.99% |
+| Netherlands | 42 | 3.29% |
+| Italy | 40 | 3.13% |
+
+**By month:**
+
+| Month | Attempts |
+|---|---:|
+| 2022-05 | 185 |
+| 2022-06 | 198 |
+| 2022-07 | 177 |
+| 2022-08 | 179 |
+| 2022-09 | 173 |
+| 2022-10 | 188 |
+| 2022-11 | 177 |
+
+**By day of week:**
+
+| Day | Attempts | Share |
+|---|---:|---:|
+| Monday | 234 | 18.32% |
+| Tuesday | 275 | 21.53% |
+| Wednesday | 231 | 18.09% |
+| Thursday | 212 | 16.60% |
+| Friday | 250 | 19.58% |
+| Saturday | 53 | 4.15% |
+| Sunday | 22 | 1.72% |
+
+![Non-employee login attempts by country](chart_non_employee_by_country.png)

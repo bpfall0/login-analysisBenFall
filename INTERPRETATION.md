@@ -8,15 +8,22 @@ This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, t
 
 [Does the day-of-week pattern make sense? Does the chart make anything easier to see than the numbers alone?]
 
+The day of the week pattern seems to be consistent with what I would expect. Failures occur consistently on weekdays and usage drops on the weekends.
 ## Part 3 — The failure-rate list
 
 [What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
 
+Admin had a 100% failure rate in logins, which points to this not being a legitimate login account.
+
 **Post-termination logins:** [A sentence or two describing what you found.]
+Found one account with 8,445 logins all in one date pointing to a post termination account error or something like that.
 
 **Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
 
+I found that a majority (1003/1474 employees) had not recorded a single login attempt with is odd and likely points to inactive accounts.
+
 **Non-employee logins:** [A sentence or two describing what you found.]
+Admin was the outlier here with a 100% failure rate.
 
 ## Part 4 — Who deleted the records
 

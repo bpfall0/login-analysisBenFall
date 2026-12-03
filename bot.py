@@ -23,6 +23,7 @@ FACTS = ROOT / "FACTS.md"
 EMPLOYEE_LOGINS = ROOT / "employee_logins.csv"
 FAILURE_RATES = ROOT / "username_failure_rates.csv"
 NON_EMPLOYEE_LOGINS = ROOT / "non_employee_logins.csv"
+POST_TERMINATION = ROOT / "post_termination_logins.csv"
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday"]
@@ -411,6 +412,63 @@ def non_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
 
 
 # --------------------------------------------------------------------------
+# Post-termination logins
+# --------------------------------------------------------------------------
+
+def post_termination_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> str:
+    """Every login whose Date is 1+ days after the employee's EndDate.
+
+    Employees with a null EndDate (still employed) are never flagged -- a
+    missing date is not a termination date. A login ON the EndDate is allowed
+    (the person may have worked their last day).
+    Writes post_termination_logins.csv sorted by LogEntry ascending.
+    """
+    emp = employees.dropna(subset=["EndDate"]).copy()
+    emp["EmployeeName"] = emp["FirstName"] + " " + emp["LastName"]
+    m = logins.merge(emp[["UserName", "EmployeeName", "EndDate"]],
+                     on="UserName", how="inner")
+    days_after = (m["Date"] - m["EndDate"]).dt.days
+    flagged = m[days_after >= 1].assign(DaysAfterEnd=days_after[days_after >= 1])
+    out = (flagged.rename(columns={"Date": "LoginDate"})
+           .sort_values("LogEntry", kind="mergesort"))
+    out[["LogEntry", "EmployeeName", "EndDate", "LoginDate", "LoginSuccess"]].to_csv(
+        POST_TERMINATION, index=False, date_format="%Y-%m-%d")
+
+    succ = int(out["LoginSuccess"].eq("Success").sum())
+    lines = [
+        "## Post-termination logins",
+        "",
+        "Logins where the employee's `EndDate` is at least one day before the "
+        "login `Date`. Employees with a blank `EndDate` (still employed) are "
+        f"excluded. Full list, sorted by LogEntry: `{POST_TERMINATION.name}` "
+        "(columns LogEntry, EmployeeName, EndDate, LoginDate, LoginSuccess).",
+        "",
+        f"- **Row count:** {len(out):,}",
+        f"- **Successful:** {succ:,} · **Failed:** {len(out) - succ:,}",
+        f"- **Terminated employees involved:** {out['UserName'].nunique():,} "
+        f"(of {len(emp):,} terminated employees on the roster)",
+        "",
+        "| UserName | EmployeeName | EndDate | First / last login after end | "
+        "Max days after end | Logins | Successful | Failed |",
+        "|---|---|---|---|---:|---:|---:|---:|",
+    ]
+    for (u, name, end), a in out.groupby(["UserName", "EmployeeName", "EndDate"]):
+        ok = int(a["LoginSuccess"].eq("Success").sum())
+        lines.append(
+            f"| {u} | {name} | {end:%Y-%m-%d} | {a['LoginDate'].min():%Y-%m-%d} / "
+            f"{a['LoginDate'].max():%Y-%m-%d} | {a['DaysAfterEnd'].max():,} | "
+            f"{len(a):,} | {ok:,} | {len(a) - ok:,} |")
+    lines += ["", "**First 10 rows of the list:**", "",
+              "| LogEntry | EmployeeName | EndDate | LoginDate | LoginSuccess |",
+              "|---:|---|---|---|---|"]
+    for r in out.head(10).itertuples():
+        lines.append(f"| {r.LogEntry} | {r.EmployeeName} | {r.EndDate:%Y-%m-%d} | "
+                     f"{r.LoginDate:%Y-%m-%d} | {r.LoginSuccess} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
 
@@ -429,6 +487,7 @@ def main() -> None:
         employee_login_totals(logins, employees),
         failure_rate_ranking(logins, employees),
         non_employee_logins(logins, employees),
+        post_termination_logins(logins, employees),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")
     print(f"Wrote {FACTS}")

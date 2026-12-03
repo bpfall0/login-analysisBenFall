@@ -162,3 +162,34 @@ Attempts by usernames that do **not** appear in `employee_data.csv`. Raw rows: `
 | Sunday | 22 | 1.72% |
 
 ![Non-employee login attempts by country](chart_non_employee_by_country.png)
+
+## Post-termination logins
+
+Logins where the employee's `EndDate` is at least one day before the login `Date`. Employees with a blank `EndDate` (still employed) are excluded. Full list, sorted by LogEntry: `post_termination_logins.csv` (columns LogEntry, EmployeeName, EndDate, LoginDate, LoginSuccess).
+
+- **Row count:** 4,595
+- **Successful:** 3,413 · **Failed:** 1,182
+- **Terminated employees involved:** 5 (of 1,005 terminated employees on the roster)
+
+| UserName | EmployeeName | EndDate | First / last login after end | Max days after end | Logins | Successful | Failed |
+|---|---|---|---|---:|---:|---:|---:|
+| BAldington1 | Bancroft Aldington | 2022-10-04 | 2022-10-05 / 2022-11-29 | 56 | 458 | 379 | 79 |
+| DOlech99 | Dennie Olech | 2022-09-28 | 2022-09-29 / 2022-11-30 | 63 | 440 | 409 | 31 |
+| HMacMenamin51 | Hugues MacMenamin | 2022-11-18 | 2022-11-21 / 2022-11-30 | 12 | 319 | 239 | 80 |
+| KMathwen54 | Kameko Mathwen | 2013-09-14 | 2022-05-02 / 2022-11-30 | 3,364 | 3,255 | 2,289 | 966 |
+| RGiannoni72 | Richard Giannoni | 2022-11-22 | 2022-11-23 / 2022-11-30 | 8 | 123 | 97 | 26 |
+
+**First 10 rows of the list:**
+
+| LogEntry | EmployeeName | EndDate | LoginDate | LoginSuccess |
+|---:|---|---|---|---|
+| 5046603 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5046729 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5046733 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5046741 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047269 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047279 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047291 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047297 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047319 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047833 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |

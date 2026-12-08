@@ -24,6 +24,7 @@ EMPLOYEE_LOGINS = ROOT / "employee_logins.csv"
 FAILURE_RATES = ROOT / "username_failure_rates.csv"
 NON_EMPLOYEE_LOGINS = ROOT / "non_employee_logins.csv"
 POST_TERMINATION = ROOT / "post_termination_logins.csv"
+MISSING_ENTRIES = ROOT / "missing_log_entries.csv"
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday"]
@@ -469,6 +470,129 @@ def post_termination_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> st
 
 
 # --------------------------------------------------------------------------
+# Missing LogEntry numbers (deleted records)
+# --------------------------------------------------------------------------
+
+def missing_log_entries(logins: pd.DataFrame) -> str:
+    """Find every LogEntry number absent from the otherwise +1 sequence.
+
+    Writes missing_log_entries.csv (ascending) with the date/time of the
+    surviving records on either side of each gap, then profiles when the gaps
+    occur and which usernames are unusually absent on those days.
+    """
+    log = logins.sort_values("LogEntry", kind="mergesort").reset_index(drop=True)
+    ids = log["LogEntry"].astype("int64")
+    present = set(ids)
+    missing = [n for n in range(int(ids.min()), int(ids.max()) + 1) if n not in present]
+    dupes = int(ids.duplicated().sum())
+
+    # Neighbouring surviving records for each missing number.
+    pos = ids.searchsorted(missing)          # index of next surviving record
+    prev_r, next_r = log.iloc[pos - 1].reset_index(drop=True), log.iloc[pos].reset_index(drop=True)
+    out = pd.DataFrame({
+        "MissingLogEntry": missing,
+        "PrevEntry": prev_r["LogEntry"].astype("int64"),
+        "PrevDate": prev_r["Date"].dt.strftime("%Y-%m-%d"),
+        "PrevTime": prev_r["LoginTime"],
+        "NextEntry": next_r["LogEntry"].astype("int64"),
+        "NextDate": next_r["Date"].dt.strftime("%Y-%m-%d"),
+        "NextTime": next_r["LoginTime"],
+    })
+    out.to_csv(MISSING_ENTRIES, index=False)
+
+    expected = int(ids.max()) - int(ids.min()) + 1
+    runs = int((ids.diff() > 1).sum())
+    lines = [
+        "## Missing LogEntry numbers",
+        "",
+        "`LogEntry` should rise by exactly 1 per attempt. Every number absent from "
+        f"the sequence is listed in `{MISSING_ENTRIES.name}` (ascending, with the "
+        "surviving records on either side of each gap).",
+        "",
+        f"- **Range:** {int(ids.min()):,} – {int(ids.max()):,} → {expected:,} numbers "
+        f"expected, {len(ids):,} present",
+        f"- **Total missing:** **{len(missing):,}**",
+        f"- Separate gaps: {runs:,} (largest gap: "
+        f"{int(ids.diff().max()) - 1:,} consecutive numbers); duplicate LogEntry values: {dupes:,}",
+        "",
+    ]
+    if not missing:
+        return "\n".join(lines)
+
+    by_day = out.groupby("PrevDate").agg(
+        Missing=("MissingLogEntry", "size"),
+        FirstGapAfter=("PrevTime", "min"), LastGapBefore=("NextTime", "max"))
+    lines += ["**When the gaps occur** (all gaps fall within a single day):", "",
+              "| Date | Day | Missing | Earliest gap after | Latest gap before |",
+              "|---|---|---:|---|---|"]
+    for dt, r in by_day.iterrows():
+        lines.append(f"| {dt} | {pd.Timestamp(dt):%A} | {r.Missing:,} | "
+                     f"{r.FirstGapAfter} | {r.LastGapBefore} |")
+
+    # Who is normally active but absent on the gap days? Compare each user's
+    # share of active days on gap days vs all other days in the log.
+    gap_days = set(pd.to_datetime(by_day.index))
+    all_days = set(log["Date"].unique())
+    other_days = all_days - gap_days
+    active = log.groupby("UserName")["Date"].apply(lambda s: set(s.unique()))
+    prof = pd.DataFrame({
+        "OtherDaysActive": active.apply(lambda d: len(d & other_days)),
+        "GapDaysActive": active.apply(lambda d: len(d & gap_days)),
+    })
+    prof["OtherRate"] = prof["OtherDaysActive"] / len(other_days) * 100
+    prof["GapRate"] = prof["GapDaysActive"] / len(gap_days) * 100
+    prof["Drop"] = prof["OtherRate"] - prof["GapRate"]
+    prof = prof.sort_values("Drop", ascending=False)
+    lines += ["", f"**Usernames most absent on the {len(gap_days)} gap days** "
+              f"(% of days with any attempt; {len(other_days)} other days):", "",
+              "| UserName | Active on other days | Active on gap days | Drop (pts) |",
+              "|---|---:|---:|---:|"]
+    for u, r in prof.head(5).iterrows():
+        lines.append(f"| {u} | {int(r.OtherDaysActive)} ({r.OtherRate:.1f}%) | "
+                     f"{int(r.GapDaysActive)} ({r.GapRate:.1f}%) | {r.Drop:.1f} |")
+
+    # Profile the most-absent user against the gaps.
+    top = prof.index[0]
+    a = log[log["UserName"] == top]
+    a_days = a.groupby("Date").size()
+    first_hours = a.groupby("Date")["LoginTime"].min().str[:2].astype(int)
+    lines += [
+        "",
+        f"**Profile of {top}** (the most-absent username):",
+        "",
+        f"- Attempts: {len(a):,} on {a_days.size:,} days; median "
+        f"{a_days.median():.0f} attempts per active day (max {a_days.max():,})",
+        f"- Usual first login of the day: {first_hours.mode().iloc[0]:02d}:xx "
+        f"({(first_hours == first_hours.mode().iloc[0]).mean() * 100:.0f}% of days); "
+        f"attempts span {a['LoginTime'].min()}–{a['LoginTime'].max()}",
+        f"- Gap times span {out['PrevTime'].min()}–{out['NextTime'].max()}; "
+        f"median missing per gap day: {by_day['Missing'].median():.0f}",
+        f"- States: " + ", ".join(f"{k} ({v:,})" for k, v in a["State"].value_counts().head(3).items()),
+        f"- Attempts on gap days: {int(a['Date'].isin(gap_days).sum()):,}",
+        "",
+    ]
+
+    chart_name = "chart_missing_entries_by_day.png"
+    span = pd.date_range(min(gap_days) - pd.Timedelta(days=7), max(gap_days) + pd.Timedelta(days=7))
+    miss_series = by_day["Missing"].rename(index=pd.Timestamp).reindex(span, fill_value=0)
+    user_series = a_days.reindex(span, fill_value=0)
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.bar(span, miss_series.values, color="#c0392b", width=0.8, label="Missing LogEntry numbers")
+    ax.plot(span, user_series.values, color="#3b6ea5", marker="o", markersize=3,
+            linewidth=1, label=f"{top} login attempts")
+    ax.set_title(f"Missing LogEntry numbers per day vs {top}'s daily login attempts")
+    ax.set_ylabel("Count per day")
+    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(ROOT / chart_name, dpi=120)
+    plt.close(fig)
+    lines += [f"![Missing LogEntry numbers per day vs {top}'s daily attempts]({chart_name})", ""]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
 
@@ -488,6 +612,7 @@ def main() -> None:
         failure_rate_ranking(logins, employees),
         non_employee_logins(logins, employees),
         post_termination_logins(logins, employees),
+        missing_log_entries(logins),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")
     print(f"Wrote {FACTS}")

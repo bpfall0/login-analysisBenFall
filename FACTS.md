@@ -193,3 +193,49 @@ Logins where the employee's `EndDate` is at least one day before the login `Date
 | 5047297 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
 | 5047319 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
 | 5047833 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+
+## Missing LogEntry numbers
+
+`LogEntry` should rise by exactly 1 per attempt. Every number absent from the sequence is listed in `missing_log_entries.csv` (ascending, with the surviving records on either side of each gap).
+
+- **Range:** 5,042,020 – 6,334,638 → 1,292,619 numbers expected, 1,292,180 present
+- **Total missing:** **439**
+- Separate gaps: 418 (largest gap: 3 consecutive numbers); duplicate LogEntry values: 0
+
+**When the gaps occur** (all gaps fall within a single day):
+
+| Date | Day | Missing | Earliest gap after | Latest gap before |
+|---|---|---:|---|---|
+| 2022-05-28 | Saturday | 36 | 11:59:03 | 20:33:43 |
+| 2022-05-30 | Monday | 1 | 15:06:30 | 15:13:53 |
+| 2022-05-31 | Tuesday | 20 | 11:52:16 | 15:16:41 |
+| 2022-06-01 | Wednesday | 56 | 11:50:34 | 23:50:56 |
+| 2022-06-02 | Thursday | 32 | 11:52:09 | 18:53:08 |
+| 2022-06-07 | Tuesday | 32 | 11:54:44 | 19:00:32 |
+| 2022-08-02 | Tuesday | 24 | 11:49:19 | 17:14:01 |
+| 2022-08-03 | Wednesday | 44 | 11:58:49 | 21:30:37 |
+| 2022-08-04 | Thursday | 63 | 11:51:15 | 23:48:33 |
+| 2022-08-05 | Friday | 12 | 11:57:09 | 13:44:10 |
+| 2022-08-06 | Saturday | 16 | 11:56:52 | 15:04:59 |
+| 2022-08-08 | Monday | 59 | 11:57:48 | 23:57:13 |
+| 2022-08-09 | Tuesday | 44 | 11:49:52 | 20:59:38 |
+
+**Usernames most absent on the 13 gap days** (% of days with any attempt; 201 other days):
+
+| UserName | Active on other days | Active on gap days | Drop (pts) |
+|---|---:|---:|---:|
+| DSketch54 | 122 (60.7%) | 0 (0.0%) | 60.7 |
+| MSwithenby12 | 141 (70.1%) | 6 (46.2%) | 24.0 |
+| DLibreros54 | 130 (64.7%) | 6 (46.2%) | 18.5 |
+| BDysert16 | 130 (64.7%) | 6 (46.2%) | 18.5 |
+| MCowdray63 | 129 (64.2%) | 6 (46.2%) | 18.0 |
+
+**Profile of DSketch54** (the most-absent username):
+
+- Attempts: 4,213 on 122 days; median 32 attempts per active day (max 66)
+- Usual first login of the day: 11:xx (93% of days); attempts span 11:48:47–23:59:42
+- Gap times span 11:49:19–23:57:13; median missing per gap day: 32
+- States: Pennsylvania (2,406), New Jersey (1,660), Delaware (147)
+- Attempts on gap days: 0
+
+![Missing LogEntry numbers per day vs DSketch54's daily attempts](chart_missing_entries_by_day.png)

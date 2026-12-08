@@ -239,3 +239,19 @@ Logins where the employee's `EndDate` is at least one day before the login `Date
 - Attempts on gap days: 0
 
 ![Missing LogEntry numbers per day vs DSketch54's daily attempts](chart_missing_entries_by_day.png)
+
+## Holiday logins
+
+The company is closed on four 2022 holidays. **Expectation:** an ordinary day's volume is the median number of attempts on the same weekday in the 4 weeks before and after the holiday. Other holidays, days with deleted LogEntry numbers, and dates outside the log are left out of that median. If the office is closed, a holiday should fall far below that baseline. For a second reference, the median Sunday (a day the office is normally closed) has **703** attempts. Full comparison: `holiday_summary.csv`.
+
+| Holiday | Date | Day | Actual attempts | Successful | Failed | Users | Baseline (median, range) | Actual as % of baseline |
+|---|---|---|---:|---:|---:|---:|---|---:|
+| Memorial Day | 2022-05-30 | Monday | 164 | 134 | 30 | 114 | 8,246 (7,903–8,450, 8 days) | 2.0% |
+| Independence Day | 2022-07-04 | Monday | 8,533 | 75 | 8,458 | 73 | 8,342 (7,606–8,816, 8 days) | 102.3% |
+| Labor Day | 2022-09-05 | Monday | 169 | 139 | 30 | 119 | 7,890 (7,448–8,366, 7 days) | 2.1% |
+| Thanksgiving | 2022-11-24 | Thursday | 180 | 139 | 41 | 124 | 8,435 (8,120–8,822, 4 days) | 2.1% |
+
+- **Independence Day burst:** 8,445 of 8,533 attempts came from one username, **EJeanneau51** (8,444 failed; 04:11:00–08:24:40; countries: North Korea (8,444), United States (1)). Without it, the day had **88** attempts (1.1% of baseline).
+- Memorial Day (2022-05-30) is also a day with deleted LogEntry numbers, so its surviving count may be slightly low.
+
+![Holiday login attempts vs baseline](chart_holiday_logins_vs_baseline.png)

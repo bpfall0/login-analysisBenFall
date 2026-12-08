@@ -25,6 +25,17 @@ FAILURE_RATES = ROOT / "username_failure_rates.csv"
 NON_EMPLOYEE_LOGINS = ROOT / "non_employee_logins.csv"
 POST_TERMINATION = ROOT / "post_termination_logins.csv"
 MISSING_ENTRIES = ROOT / "missing_log_entries.csv"
+HOLIDAY_SUMMARY = ROOT / "holiday_summary.csv"
+
+# 2022 holidays on which the company is closed.
+HOLIDAYS = {
+    "Memorial Day": "2022-05-30",
+    "Independence Day": "2022-07-04",
+    "Labor Day": "2022-09-05",
+    "Thanksgiving": "2022-11-24",
+}
+BASELINE_WEEKS = 4  # same-weekday days this many weeks either side of a holiday
+BURST_SHARE = 0.5   # one username with over half a day's attempts = a burst
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday"]
@@ -591,6 +602,142 @@ def missing_log_entries(logins: pd.DataFrame) -> str:
     lines += [f"![Missing LogEntry numbers per day vs {top}'s daily attempts]({chart_name})", ""]
     return "\n".join(lines)
 
+# --------------------------------------------------------------------------
+# Holidays
+# --------------------------------------------------------------------------
+
+def missing_entry_dates(logins: pd.DataFrame) -> set:
+    """Dates on which LogEntry numbers are missing (records were deleted)."""
+    log = logins.sort_values("LogEntry", kind="mergesort")
+    jumps = log["LogEntry"].astype("int64").diff() > 1
+    return set(log.loc[jumps.shift(-1, fill_value=False), "Date"])
+
+
+def holiday_logins(logins: pd.DataFrame) -> str:
+    """Compare login attempts on each closed holiday to an ordinary-day baseline.
+
+    Baseline: median attempts on the same weekday in the BASELINE_WEEKS weeks
+    before and after the holiday, leaving out other holidays, days with
+    deleted (missing) LogEntry numbers, and dates outside the log. Same weekday
+    because volume differs sharply by weekday; median so one odd day cannot
+    move it. The Sunday median is shown as a second reference for what a day
+    the office is normally closed looks like.
+    """
+    log = logins.dropna(subset=["Date"])
+    daily = log.groupby("Date").size()
+    first, last = daily.index.min(), daily.index.max()
+    holidays = {name: pd.Timestamp(d) for name, d in HOLIDAYS.items()}
+    excluded = set(holidays.values()) | missing_entry_dates(logins)
+    sunday_median = daily[(daily.index.dayofweek == 6) & ~daily.index.isin(excluded)].median()
+
+    rows = []
+    for name, day in holidays.items():
+        nearby = [day + pd.Timedelta(weeks=k) for k in range(-BASELINE_WEEKS, BASELINE_WEEKS + 1) if k]
+        used = [d for d in nearby if first <= d <= last and d not in excluded]
+        base = daily.reindex(used, fill_value=0)
+        h = log[log["Date"] == day]
+        by_user = h["UserName"].value_counts()
+        top_user, top_n = (by_user.index[0], int(by_user.iloc[0])) if len(by_user) else (None, 0)
+        burst = top_n > BURST_SHARE * len(h)
+        rest = h[h["UserName"] != top_user] if burst else h
+        rows.append({
+            "Holiday": name,
+            "Date": f"{day:%Y-%m-%d}",
+            "Weekday": f"{day:%A}",
+            "ActualAttempts": len(h),
+            "Successful": int((h["LoginSuccess"] == "Success").sum()),
+            "Failed": int((h["LoginSuccess"] == "Failure").sum()),
+            "DistinctUsers": int(h["UserName"].nunique()),
+            "BaselineAttempts": float(base.median()),
+            "BaselineDays": len(used),
+            "BaselineMin": int(base.min()),
+            "BaselineMax": int(base.max()),
+            "BaselineDates": " ".join(f"{d:%Y-%m-%d}" for d in used),
+            "ActualPctOfBaseline": round(len(h) / base.median() * 100, 2),
+            "BurstUser": top_user if burst else "",
+            "BurstAttempts": top_n if burst else 0,
+            "ActualExclBurst": len(rest),
+            "ExclBurstPctOfBaseline": round(len(rest) / base.median() * 100, 2),
+            "SundayMedian": float(sunday_median),
+        })
+    out = pd.DataFrame(rows)
+    out.to_csv(HOLIDAY_SUMMARY, index=False)
+
+    lines = [
+        "## Holiday logins",
+        "",
+        "The company is closed on four 2022 holidays. **Expectation:** an ordinary "
+        "day's volume is the median number of attempts on the same weekday in the "
+        f"{BASELINE_WEEKS} weeks before and after the holiday. Other holidays, days with "
+        "deleted LogEntry numbers, and dates outside the log are left out of that "
+        "median. If the office is closed, a holiday should fall far below that "
+        "baseline. For a second reference, the median Sunday (a day the office is "
+        f"normally closed) has **{sunday_median:,.0f}** attempts. "
+        f"Full comparison: `{HOLIDAY_SUMMARY.name}`.",
+        "",
+        "| Holiday | Date | Day | Actual attempts | Successful | Failed | Users | "
+        "Baseline (median, range) | Actual as % of baseline |",
+        "|---|---|---|---:|---:|---:|---:|---|---:|",
+    ]
+    for r in out.itertuples():
+        lines.append(
+            f"| {r.Holiday} | {r.Date} | {r.Weekday} | {r.ActualAttempts:,} | {r.Successful:,} | "
+            f"{r.Failed:,} | {r.DistinctUsers:,} | {r.BaselineAttempts:,.0f} "
+            f"({r.BaselineMin:,}–{r.BaselineMax:,}, {r.BaselineDays} days) | "
+            f"{r.ActualPctOfBaseline:.1f}% |")
+    lines.append("")
+    for r in out[out["BurstUser"] != ""].itertuples():
+        bu = log[(log["Date"] == pd.Timestamp(r.Date)) & (log["UserName"] == r.BurstUser)]
+        lines.append(
+            f"- **{r.Holiday} burst:** {r.BurstAttempts:,} of {r.ActualAttempts:,} attempts "
+            f"came from one username, **{r.BurstUser}** "
+            f"({int((bu['LoginSuccess'] == 'Failure').sum()):,} failed; "
+            f"{bu['LoginTime'].min()}–{bu['LoginTime'].max()}; countries: "
+            + ", ".join(f"{k} ({v:,})" for k, v in bu["Country"].value_counts().head(2).items())
+            + f"). Without it, the day had **{r.ActualExclBurst:,}** attempts "
+            f"({r.ExclBurstPctOfBaseline:.1f}% of baseline).")
+    for r in out.itertuples():
+        if r.Date in {f"{d:%Y-%m-%d}" for d in missing_entry_dates(logins)}:
+            lines.append(f"- {r.Holiday} ({r.Date}) is also a day with deleted LogEntry "
+                         "numbers, so its surviving count may be slightly low.")
+    lines.append("")
+
+    chart_name = "chart_holiday_logins_vs_baseline.png"
+    x = range(len(out))
+    w = 0.38
+    fig, ax = plt.subplots(figsize=(9, 5.6))
+    xa = [i - w / 2 for i in x]
+    ax.bar(xa, out["ActualExclBurst"], w, color="#c0392b", label="Actual (holiday)")
+    ax.bar(xa, out["BurstAttempts"], w, bottom=out["ActualExclBurst"], color="#f2b8b0",
+           hatch="//", edgecolor="#c0392b", linewidth=0,
+           label="Actual: failed-login burst from one username")
+    b2 = ax.bar([i + w / 2 for i in x], out["BaselineAttempts"], w, color="#3b6ea5",
+                label=f"Baseline: median same weekday, ±{BASELINE_WEEKS} weeks")
+    for xi, v in zip(xa, out["ActualAttempts"]):
+        ax.annotate(f"{v:,.0f}", (xi, v), ha="center", va="bottom", fontsize=9,
+                    xytext=(0, 2), textcoords="offset points")
+    for bar in b2:
+        ax.annotate(f"{bar.get_height():,.0f}", (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+                    ha="center", va="bottom", fontsize=9, xytext=(0, 2), textcoords="offset points")
+    for i, r in enumerate(out.itertuples()):
+        if r.BurstUser:
+            ax.annotate(f"{r.BurstAttempts:,} from\n{r.BurstUser}\n(other users: {r.ActualExclBurst:,})",
+                        (i - w / 2, r.ActualAttempts / 2), ha="center", va="center", fontsize=8)
+    ax.axhline(sunday_median, color="#7f7f7f", linestyle="--", linewidth=1,
+               label=f"Median Sunday ({sunday_median:,.0f})")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([f"{r.Holiday}\n{r.Date} ({r.Weekday[:3]})" for r in out.itertuples()])
+    ax.set_ylabel("Login attempts")
+    ax.set_title("Holiday login attempts vs. ordinary-day baseline")
+    ax.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
+    ax.set_ylim(0, max(out["ActualAttempts"].max(), out["BaselineAttempts"].max()) * 1.18)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(ROOT / chart_name, dpi=120)
+    plt.close(fig)
+    lines += [f"![Holiday login attempts vs baseline]({chart_name})", ""]
+    return "\n".join(lines)
+
 
 # --------------------------------------------------------------------------
 # Main
@@ -613,6 +760,7 @@ def main() -> None:
         non_employee_logins(logins, employees),
         post_termination_logins(logins, employees),
         missing_log_entries(logins),
+        holiday_logins(logins),
     ]
     FACTS.write_text("\n".join(sections), encoding="utf-8")
     print(f"Wrote {FACTS}")

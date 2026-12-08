@@ -91,5 +91,5 @@ Yes, I'd agree that there is a data quality issue rather than a travel issue wit
 
 [What did you look for? What (if anything) did you find? Do you think it's worth escalating? What's one additional check that would help you decide?]
 
-
-
+I checked to see if accounts lock after repeated logins. If the system locked an account after a few failures, no username really should be popping up more than the set threshold. 
+I've found there isn't really a chance for there to be an existing login lock feature. I would see if IT knows the structure of the system and see if there is a lockout feature.

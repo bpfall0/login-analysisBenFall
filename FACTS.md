@@ -194,6 +194,23 @@ Logins where the employee's `EndDate` is at least one day before the login `Date
 | 5047319 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
 | 5047833 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
 
+## Inactive accounts
+
+Still-employed staff (blank `EndDate`) with no successful login in the 30 days before 2022-12-01 (i.e. none on or after 2022-11-01). Full list: `inactive_accounts.csv`.
+
+- Still-employed staff on the roster: 469
+- **Inactive 30+ days: 5**
+  - Never logged in successfully during the log period: 3 (of whom 2 have any attempt at all)
+  - Logged in earlier, then stopped: 2
+- Still-employed staff with a null `StartDate` among the inactive: 3
+
+**Logged in earlier, then stopped:**
+
+| UserName | Name | Last successful login | Days since |
+|---|---|---|---:|
+| AFilon70 | Audre Filon | 2022-08-16 | 107 |
+| EJeanneau51 | Evyn Jeanneau | 2022-10-17 | 45 |
+
 ## Missing LogEntry numbers
 
 `LogEntry` should rise by exactly 1 per attempt. Every number absent from the sequence is listed in `missing_log_entries.csv` (ascending, with the surviving records on either side of each gap).
@@ -251,7 +268,69 @@ The company is closed on four 2022 holidays. **Expectation:** an ordinary day's 
 | Labor Day | 2022-09-05 | Monday | 169 | 139 | 30 | 119 | 7,890 (7,448–8,366, 7 days) | 2.1% |
 | Thanksgiving | 2022-11-24 | Thursday | 180 | 139 | 41 | 124 | 8,435 (8,120–8,822, 4 days) | 2.1% |
 
+**Breakdown by user and country** (to see *who* and *from where*):
+
+| Holiday | Users | Median attempts per user | Top user (attempts, share) | Non-U.S. attempts (countries) | Failure rate excl. burst |
+|---|---:|---:|---|---|---:|
+| Memorial Day | 114 | 1 | JMace47 (6, 3.7%) | 0 (none) | 18.3% |
+| Independence Day | 73 | 1 | EJeanneau51 (8,445, 99.0%) | 8,444 (North Korea (8444)) | 15.9% |
+| Labor Day | 119 | 1 | SBenito53 (5, 3.0%) | 0 (none) | 17.8% |
+| Thanksgiving | 124 | 1 | GWhitelock12 (5, 2.8%) | 0 (none) | 22.8% |
+
 - **Independence Day burst:** 8,445 of 8,533 attempts came from one username, **EJeanneau51** (8,444 failed; 04:11:00–08:24:40; countries: North Korea (8,444), United States (1)). Without it, the day had **88** attempts (1.1% of baseline).
 - Memorial Day (2022-05-30) is also a day with deleted LogEntry numbers, so its surviving count may be slightly low.
 
 ![Holiday login attempts vs baseline](chart_holiday_logins_vs_baseline.png)
+
+## Travel distance between consecutive U.S. logins
+
+Every pair of consecutive U.S. login attempts by the same username (1,281,988 pairs). Distance is the great-circle (haversine) distance between the two logged coordinates; implied speed = distance ÷ elapsed time.
+
+**Expectation / threshold.** IP-based coordinates are approximate, so small jumps are noise: the median pair is 0.0 miles apart, 99% are within 7.3 miles and 99.9% within 60.6. A pair is flagged when the two logins are **at least 100 miles apart** (well beyond that noise) **and** the user would have had to average **at least 50 mph** for the whole time between them. Sustaining that door to door means driving non-stop with no sleep or breaks, or flying; a normal day-to-day move should fall well below it.
+
+- Pairs at least 100 miles apart: 952 (22 usernames)
+- **Flagged pairs: 73** (6 usernames)
+- **Flagged pairs on the same day: 0** — every flagged pair spans an overnight gap
+- Fastest flagged pair: 219.4 mph; pairs at or above 500 mph (airliner speed, i.e. physically impossible): 0
+- Flagged pairs where one end is the generic "somewhere in the U.S." point (38.0, -97.0): 24
+
+| UserName | Flagged pairs | States involved | Max miles | Max mph | Shortest gap (h) | Same day | Generic-location pairs |
+|---|---:|---|---:|---:|---:|---:|---:|
+| MPiddlesden66 | 49 | California, Illinois | 1,788 | 219.4 | 8.1 | 0 | 0 |
+| HGrimestone38 | 9 | Kansas | 492 | 54.0 | 9.1 | 0 | 9 |
+| FTrask86 | 7 | Kansas | 492 | 51.5 | 9.6 | 0 | 7 |
+| DGrose49 | 4 | Kansas | 492 | 60.6 | 8.1 | 0 | 4 |
+| RCorbridge23 | 2 | Kansas | 492 | 54.1 | 9.1 | 0 | 2 |
+| GSparsholt49 | 2 | Kansas | 492 | 53.9 | 9.1 | 0 | 2 |
+
+- **Generic location:** 20,814 attempts by 12 usernames are logged at exactly (38.0, -97.0) (State: Kansas). That point is the default IP-geolocation databases give when they only know an address is in the U.S., so any distance measured to or from it is not real travel.
+  The same usernames' other U.S. attempts come mostly from (40.1110, -88.2407) labelled Kansas (4,240); (40.1120, -88.2365) labelled Kansas (2,840). Those coordinates are in central Illinois (Champaign area) even though `State` says Kansas, so the 492-mile "trips" are between a real point and the generic one, and the State column itself is unreliable for these rows.
+- **MPiddlesden66:** logs in from Illinois on 75 days and California on 59 days — never both states on the same day — and switches between them overnight 49 times. Every day starts at about 07:54:29 (median first login) in whichever state it is.
+
+![Distance vs elapsed time between consecutive U.S. logins](chart_distance_vs_time.png)
+
+## Consecutive failed logins (account lockout)
+
+Not covered by earlier parts: how many failed attempts in a row a username can make, and whether a success can follow. With account lockout enforced after 5 failures (a common setting), no run should exceed 5, and a success should not come straight after one that did. Every run longer than 5: `failure_runs.csv`.
+
+- Failure runs (any length): 188,075; median length 1
+- Longest run per username: median 4; employees' 99th percentile 10
+- **Runs longer than 5: 338** on 112 usernames
+  - followed directly by a **successful** login: 337 (315 from an IP used in the run)
+  - runs of 10 or more: 11
+- Runs longer than 5 from at most 2 IPs (a person mistyping): 329; median 6 failures, median 0.3 min from last failure to success
+
+| UserName | Failures in a row | Start – end | Distinct IPs | Countries | Next attempt |
+|---|---:|---|---:|---|---|
+| EJeanneau51 | 8,444 | 2022-07-04 04:11 – 2022-07-04 06:31 | 100 | North Korea | success (different IP) |
+| Admin | 1,277 | 2022-05-01 10:13 – 2022-11-30 19:14 | 330 | 42 countries | none (end of log) |
+| ABragger43 | 16 | 2022-08-23 07:47 – 2022-08-24 06:55 | 2 | United States | success (same IP) |
+| ABragger43 | 15 | 2022-09-19 08:38 – 2022-09-20 07:03 | 2 | United States | success (same IP) |
+| ABragger43 | 11 | 2022-06-23 06:58 – 2022-06-23 07:01 | 1 | United States | success (same IP) |
+| LMaylor89 | 11 | 2022-09-08 11:14 – 2022-09-12 07:51 | 1 | United States | success (same IP) |
+| MVedeniktov67 | 11 | 2022-09-29 14:15 – 2022-09-29 14:20 | 1 | United States | success (same IP) |
+| GDunstone64 | 10 | 2022-11-10 16:13 – 2022-11-11 11:59 | 2 | United States | success (same IP) |
+| JGuerra86 | 10 | 2022-05-17 14:04 – 2022-05-17 14:07 | 1 | United States | success (different IP) |
+| SSpeariett40 | 10 | 2022-07-13 12:24 – 2022-07-14 08:06 | 2 | United States | success (same IP) |
+
+![Longest consecutive-failure run per username](chart_longest_failure_run.png)
